@@ -44,7 +44,7 @@
     var remote = sb ? Promise.all([
       sb.from("events").select("*").order("start_date", { ascending: true, nullsFirst: false }),
       sb.from("news").select("*").order("published_on", { ascending: false }).limit(40),
-      sb.from("notifications").select("id, title, body, url, created_at").order("created_at", { ascending: false }).limit(20),
+      sb.from("notifications").select("id, title, body, url, created_at, expires_at").or("expires_at.is.null,expires_at.gt." + new Date().toISOString()).order("created_at", { ascending: false }).limit(20),
       sb.from("messages").select("id, sender, title, body, created_at").order("created_at", { ascending: false }).limit(30)
     ]).then(function (r) {
       if (r[0].error || r[1].error) throw (r[0].error || r[1].error);
@@ -60,7 +60,10 @@
       return fetch("data.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).catch(function () { return cached || { events: [], news: [], updated: null }; });
     }).then(function (d) {
       state.events = d.events || []; state.news = d.news || []; state.updated = d.updated;
-      state.notifications = d.notifications || [];
+      // A lejárt emlékeztetők (már elmúlt alkalomra szólók) a tárolt adatokból is eltűnnek.
+      var nowIso = new Date().toISOString();
+      state.notifications = (d.notifications || []).filter(function (n) { return !n.expires_at || n.expires_at > nowIso; });
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage("clear-expired");
       state.messages = d.messages || [];
       renderAlkalmak(); renderHirek(); renderErtesitesek(); renderUzenetek();
       // A Szerkesztő listája is frissüljön, de ne írjuk felül, ha épp gépel valaki.

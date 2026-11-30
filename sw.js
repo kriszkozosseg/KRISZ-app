@@ -1,8 +1,8 @@
 // KRISZ App service worker: offline működés és értesítések
-importScripts("config.js?v=13");
-const VERSION = "krisz-v13";
+importScripts("config.js?v=14");
+const VERSION = "krisz-v14";
 const SHELL = [
-  "./", "index.html", "styles.css?v=13", "app.js?v=13", "config.js?v=13", "data.json", "manifest.webmanifest",
+  "./", "index.html", "styles.css?v=14", "app.js?v=14", "config.js?v=14", "data.json", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/logo-mask.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
 ];
@@ -41,13 +41,24 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let data = { title: "KRISZ", body: "", url: "./" };
   try { data = Object.assign(data, e.data.json()); } catch (err) { if (e.data) data.body = e.data.text(); }
-  e.waitUntil(self.registration.showNotification(data.title, {
+  const opts = {
     body: data.body,
     icon: "icons/icon-192.png",
     badge: "icons/favicon-32.png",
-    data: { url: data.url }
-  }));
+    data: { url: data.url, expires: data.expires || null }
+  };
+  if (data.tag) opts.tag = data.tag;
+  e.waitUntil(clearExpired().then(() => self.registration.showNotification(data.title, opts)));
 });
+
+// A lejárt (már megtartott alkalomra szóló) emlékeztetőket eltünteti a telefon értesítési sávjából.
+function clearExpired() {
+  return self.registration.getNotifications().then((list) => {
+    const now = Date.now();
+    list.forEach((n) => { const x = n.data && n.data.expires; if (x && Date.parse(x) < now) n.close(); });
+  }).catch(() => {});
+}
+self.addEventListener("message", (e) => { if (e.data === "clear-expired") e.waitUntil(clearExpired()); });
 
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

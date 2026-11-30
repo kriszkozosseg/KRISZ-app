@@ -2,6 +2,8 @@
   "use strict";
 
   var CFG = window.KRISZ_CONFIG || {};
+  // Az alkalom adatlapján kipipálható programelemek (ugyanez a lista van az adatlap sablonjában is)
+  var PROGRAMELEMEK = ["Dicsőítés", "Igehirdetés", "Bizonyságtétel", "Szeretetvendégség", "Előadás", "Workshop", "Játék", "Sport", "Túra", "Evangelizáció"];
   var sb = null;
   if (CFG.supabaseUrl && CFG.supabaseKey && window.supabase && window.supabase.createClient) {
     sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, {
@@ -435,6 +437,11 @@
           '<div class="qe-row"><div class="field"><label for="qeTime">Időpont</label><input id="qeTime" placeholder="pl. 15:00 vagy 10:00-17:00" value="' + esc(e.time || "") + '"></div>' +
           '<div class="field"><label for="qePlace">Helyszín</label><input id="qePlace" value="' + esc(e.place || "") + '"></div></div>' +
           '<div class="field"><label for="qeReg">Regisztrációs link</label><input id="qeReg" type="url" placeholder="https://…" value="' + esc(e.registration_url || "") + '"></div>' +
+          '<fieldset class="qe-tags"><legend>Mi lesz az alkalmon?</legend>' +
+          PROGRAMELEMEK.map(function (t) {
+            return '<label><input type="checkbox" name="qeTag" value="' + esc(t) + '"' + ((e.tags || []).indexOf(t) >= 0 ? " checked" : "") + "> " + esc(t) + "</label>";
+          }).join("") + "</fieldset>" +
+          '<div class="field"><label for="qeDesc">Leírás</label><textarea id="qeDesc" rows="4">' + esc(e.description || "") + "</textarea></div>" +
           '<div class="actions"><button class="btn primary" type="submit">Mentés</button><button class="linkbtn" type="button" data-qe-close="1">Mégse</button></div></form>';
       }
       h += "</div>";
@@ -587,7 +594,9 @@
       if (end && end === start) end = null;
       ev.target.querySelector("button[type=submit]").disabled = true;
       qeSave(ev.target.dataset.id, { title: $("qeTitle").value.trim(), start_date: start, end_date: end,
-        time: $("qeTime").value.trim(), place: $("qePlace").value.trim(), registration_url: $("qeReg").value.trim() });
+        time: $("qeTime").value.trim(), place: $("qePlace").value.trim(), registration_url: $("qeReg").value.trim(),
+        description: $("qeDesc").value.trim(),
+        tags: Array.prototype.map.call(ev.target.querySelectorAll('input[name=qeTag]:checked'), function (c) { return c.value; }) });
       return;
     }
     if (ev.target.id === "pushForm") {

@@ -236,3 +236,10 @@ body.songs-open main{padding-block:0}
 .field select{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
 nav.tabs button{min-width:0}
 @media (max-width:420px){nav.tabs button{font-size:10.5px;padding-left:2px;padding-right:2px}}
+
+/* Programelemek kipipálása a gyors módosításban */
+.qe-tags { border: 1px solid var(--line, #ddd); border-radius: 10px; padding: 8px 10px 10px; margin: 10px 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.qe-tags legend { font-size: .85rem; font-weight: 600; padding: 0 4px; }
+.qe-tags label { display: inline-flex; align-items: center; gap: 6px; font-size: .95rem; min-height: 32px; }
+.qe-tags input { width: 18px; height: 18px; }
+.qe-form textarea { width: 100%; box-sizing: border-box; font: inherit; }

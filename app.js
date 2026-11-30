@@ -9,7 +9,7 @@
     });
   }
 
-  var ORGS = { "KRISZ": "krisz", "Tiszahát KA": "tiszahat", "TiBorKa": "tiborka", "Beregi KA": "beregi", "Mérce KA": "merce", "Tóháti KA": "tohat", "Ungi KA": "ung" };
+  var ORGS = { "KRISZ": "krisz", "Tiszahát KA": "tiszahat", "TiBorKa": "tiborka", "Beregi KA": "beregi", "Mérce KA": "merce", "Tóháti KA": "tohat", "Ungi KA": "ung", "BoTiKa": "botika" };
   var MON = ["jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec."];
   var MONF = ["Január", "Február", "Március", "Április", "Május", "Június", "Július", "Augusztus", "Szeptember", "Október", "November", "December"];
   var WD = ["vasárnap", "hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat"];
@@ -25,7 +25,7 @@
   function orgColor(o) { return "var(--" + (ORGS[o] || "krisz") + ")"; }
   function endOf(e) { return dt(e.end_date || e.start_date); }
   function dateLabel(e) {
-    var a = dt(e.start_date); if (!a) return "Időpont hamarosan";
+    var a = dt(e.start_date); if (!a) return (e.details && e.details.dateText) ? e.details.dateText : "Időpont hamarosan";
     var t = a.getFullYear() + ". " + MON[a.getMonth()] + " " + a.getDate() + ".";
     if (e.end_date) { var b = dt(e.end_date); t += " – " + (b.getMonth() !== a.getMonth() ? MON[b.getMonth()] + " " : "") + b.getDate() + "."; }
     return t + " (" + WD[a.getDay()] + ")";
@@ -43,7 +43,7 @@
   function fetchData() {
     var remote = sb ? Promise.all([
       sb.from("events").select("*").order("start_date", { ascending: true, nullsFirst: false }),
-      sb.from("news").select("*").order("published_on", { ascending: false }).limit(20),
+      sb.from("news").select("*").order("published_on", { ascending: false }).limit(40),
       sb.from("notifications").select("id, title, body, url, created_at").order("created_at", { ascending: false }).limit(20),
       sb.from("messages").select("id, sender, title, body, created_at").order("created_at", { ascending: false }).limit(30)
     ]).then(function (r) {
@@ -79,14 +79,15 @@
 
   function renderAlkalmak() {
     var evs = sorted();
-    var next = evs.filter(function (e) { return e.start_date && endOf(e) >= today; })[0];
+    var next = evs.filter(function (e) { return e.start_date && !e.cancelled && endOf(e) >= today; })[0];
     var h = "";
     if (next) {
       var d = dt(next.start_date), n = daysTo(d);
-      h += '<article class="feature"><div class="bigdate"><div class="d">' + d.getDate() + '</div><div class="m">' + MON[d.getMonth()] + '</div><div class="w">' + WD[d.getDay()] + '</div></div><div>' +
-        '<div class="eyebrow">Következő alkalom</div><h1>' + esc(next.title) + '</h1><p>' + esc((next.orgs || []).join(" · ")) + (next.place ? " · " + esc(next.place) : "") + '</p>' +
+      h += '<article class="feature">' + (next.image ? '<img class="fimg" src="' + esc(next.image) + '" alt="" loading="lazy" onerror="this.remove()">' : "") + '<div class="bigdate"><div class="d">' + d.getDate() + '</div><div class="m">' + MON[d.getMonth()] + '</div><div class="w">' + WD[d.getDay()] + '</div></div><div>' +
+        '<div class="eyebrow">Következő alkalom</div><h1>' + esc(next.title) + '</h1><p>' + esc((next.orgs || []).join(" · ")) + (next.place ? " · " + esc(next.place) : "") + (next.time ? " · " + esc(next.time) : "") + '</p>' +
         '<div class="count">' + (n <= 0 ? "Ma!" : n === 1 ? "Holnap" : n + " nap múlva") + '</div><div class="btnrow">' +
-        (next.url ? '<a class="btn light" href="' + esc(next.url) + '" target="_blank" rel="noopener">Részletek</a>' : "") +
+        (next.registration_url ? '<a class="btn light" href="' + esc(next.registration_url) + '" target="_blank" rel="noopener">Regisztrálok</a>' : "") +
+        (next.url ? '<a class="btn ' + (next.registration_url ? "ghost" : "light") + '" href="' + esc(next.url) + '" target="_blank" rel="noopener">Részletek</a>' : "") +
         '<button class="btn ghost" data-share="' + esc(next.id) + '">Megosztás</button></div></div></article>';
     }
     h += '<h2 class="sec">Alkalmaink</h2><div class="chips" role="group" aria-label="Szervező szerint">';
@@ -103,12 +104,18 @@
       var d = dt(e.start_date), key = d ? d.getFullYear() + "-" + d.getMonth() : "tbd";
       if (key !== lastM) { h += '<div class="month">' + (d ? MONF[d.getMonth()] + (d.getFullYear() !== today.getFullYear() ? " " + d.getFullYear() : "") : "Időpont egyeztetés alatt") + "</div>"; lastM = key; }
       var past = d && endOf(e) < today;
-      h += '<article class="ev' + (past ? " past" : "") + '" id="e-' + esc(e.id) + '"><div class="date">' +
+      var reg = e.registration_url && !e.cancelled && !past;
+      var info = !e.cancelled && e.url;
+      h += '<article class="ev' + (past ? " past" : "") + (e.cancelled ? " cancelled" : "") + '" id="e-' + esc(e.id) + '"><div class="date">' +
         (d ? '<div class="d">' + d.getDate() + (e.end_date ? '<span style="font-size:15px">–' + dt(e.end_date).getDate() + "</span>" : "") + '</div><div class="m">' + MON[d.getMonth()] + "</div>" : '<div class="tbd">hamarosan</div>') +
-        '</div><div class="body"><h3>' + esc(e.title) + '</h3><div class="meta">' +
+        '</div><div class="body"><h3>' + esc(e.title) + '</h3><div class="meta">' + (e.cancelled ? '<span class="cx">Elmaradt</span>' : "") +
         (e.orgs || []).map(function (o) { return '<span class="org" style="--c:' + orgColor(o) + '">' + esc(o) + "</span>"; }).join("") +
-        "<span>" + (e.place ? esc(e.place) : "Helyszín hamarosan") + '</span></div><div class="meta">' + esc(dateLabel(e)) + "</div>" +
-        (e.description ? "<details><summary>Mi lesz ott?</summary><p>" + esc(e.description) + "</p>" + (e.url ? '<a class="more" href="' + esc(e.url) + '" target="_blank" rel="noopener">Bővebben a krisz.org-on →</a>' : "") + "</details>" : "") +
+        "<span>" + (e.place ? esc(e.place) : "Helyszín hamarosan") + '</span></div><div class="meta">' + esc(dateLabel(e)) + (e.time ? " · " + esc(e.time) : "") + "</div>" +
+        (reg ? '<a class="btn primary reg" href="' + esc(e.registration_url) + '" target="_blank" rel="noopener">Regisztrálok</a>' : "") +
+        (e.description || e.image ? "<details><summary>" + (past ? "Milyen volt?" : "Mi lesz ott?") + "</summary>" +
+          (e.image ? '<img class="evimg" src="' + esc(e.image) + '" alt="" loading="lazy" onerror="this.remove()">' : "") +
+          (e.description ? "<p>" + esc(e.description) + "</p>" : "") +
+          (info ? '<a class="more" href="' + esc(e.url) + '" target="_blank" rel="noopener">Bővebben a krisz.org-on →</a>' : "") + "</details>" : "") +
         '<div class="tags">' + (e.tags || []).map(function (t) { return '<span class="tag">#' + esc(t) + "</span>"; }).join("") + "</div></div></article>";
     });
     h += '<div class="actions" style="margin-top:6px"><button class="btn line" id="pastBtn">' + (state.showPast ? "Elmúlt alkalmak elrejtése" : "Elmúlt alkalmak mutatása") + "</button></div>";
@@ -187,10 +194,12 @@
     var h = '<h2 class="sec" style="margin-top:4px">Hírek</h2>';
     if (!state.news.length) h += '<p class="empty">Még nincs hír.</p>';
     state.news.forEach(function (n) {
-      h += '<article class="news"><time datetime="' + esc(n.published_on) + '">' + esc(String(n.published_on).replace(/-/g, ".")) + "</time><h3>" + esc(n.title) + "</h3><p>" + esc(n.body) + "</p>" +
+      h += '<article class="news">' + (n.image ? '<img class="nimg" src="' + esc(n.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : "") +
+        '<div class="nmeta"><time datetime="' + esc(n.published_on) + '">' + esc(String(n.published_on).replace(/-/g, ".")) + "</time>" + (n.source ? '<span class="src-name">' + esc(n.source) + "</span>" : "") + "</div><h3>" + esc(n.title) + "</h3><p>" + esc(n.body) + "</p>" +
         (n.url ? '<a class="more" style="color:var(--accent);font-weight:600;font-size:13px" href="' + esc(n.url) + '" target="_blank" rel="noopener">Elolvasom →</a>' : "") + "</article>";
     });
     h += '<h2 class="sec">Olvasnivaló és segédanyag</h2><div class="grid">' +
+      tile("Összes segédanyag", "Óravázlatok, játékok, filmek, imafüzetek", "https://krisz.org/segedanyagok") +
       tile("Tesó Blog", "Írások fiataloknak", "https://www.teso.blog/") +
       tile("Ifióravázlatok", "Segédanyag ifivezetőknek", "https://krisz.org/segedanyagok/ifioravazlatok") +
       tile("Imafüzetek", "Az imahét füzetei", "https://krisz.org/segedanyagok/imafuzetek") +
@@ -336,7 +345,7 @@
   function renderSzerk() {
     if (!state.editor) { renderLogin(); return; }
     var byId = {}; state.events.forEach(function (e) { byId[e.id] = e; });
-    var lab = { start_date: "Dátum", end_date: "Befejezés", place: "Helyszín", title: "Cím", description: "Leírás", url: "Link" };
+    var lab = { start_date: "Dátum", end_date: "Befejezés", place: "Helyszín", title: "Cím", description: "Leírás", url: "Link", time: "Időpont", registration_url: "Regisztráció", image: "Kép", cancelled: "Elmaradt" };
     var h = '<h2 class="sec" style="margin-top:4px">Javasolt frissítések</h2><p class="note">Az asszisztens összeveti a forrásokat, és ide gyűjti az eltéréseket. Csak az kerül ki, amit jóváhagysz.</p>';
     if (!state.suggestions.length) h += '<p class="empty">Nincs jóváhagyásra váró javaslat.</p>';
     state.suggestions.forEach(function (s) {
@@ -347,6 +356,7 @@
         Object.keys(s.changes || {}).forEach(function (k) {
           var nv = s.changes[k], ov = ev ? ev[k] : "";
           if (k === "start_date" || k === "end_date") { ov = ov ? dateLabel({ start_date: ov }) : "nincs megadva"; nv = dateLabel({ start_date: nv }); }
+          if (typeof nv === "boolean") { nv = nv ? "igen" : "nem"; ov = ov === true ? "igen" : "nem"; }
           h += "<span>" + (lab[k] || k) + '</span><span><span class="was">' + esc(ov || "nincs megadva") + '</span> → <span class="now">' + esc(nv) + "</span></span>";
         });
         h += "</div>";

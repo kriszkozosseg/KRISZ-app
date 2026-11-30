@@ -371,7 +371,7 @@
   function renderSzerk() {
     if (!state.editor) { renderLogin(); return; }
     var byId = {}; state.events.forEach(function (e) { byId[e.id] = e; });
-    var lab = { start_date: "Dátum", end_date: "Befejezés", place: "Helyszín", title: "Cím", description: "Leírás", url: "Link", time: "Időpont", registration_url: "Regisztráció", image: "Kép", cancelled: "Elmaradt" };
+    var lab = { start_date: "Dátum", end_date: "Befejezés", place: "Helyszín", title: "Cím", description: "Leírás", url: "Link", time: "Időpont", registration_url: "Regisztráció", image: "Kép", cancelled: "Elmaradt", tags: "Mi lesz az alkalmon?" };
     var h = quickEdit() + '<h2 class="sec">Javasolt frissítések</h2><p class="note">Az asszisztens összeveti a forrásokat, és ide gyűjti az eltéréseket. Csak az kerül ki, amit jóváhagysz.</p>';
     if (!state.suggestions.length) h += '<p class="empty">Nincs jóváhagyásra váró javaslat.</p>';
     state.suggestions.forEach(function (s) {
@@ -383,6 +383,7 @@
           var nv = s.changes[k], ov = ev ? ev[k] : "";
           if (k === "start_date" || k === "end_date") { ov = ov ? dateLabel({ start_date: ov }) : "nincs megadva"; nv = dateLabel({ start_date: nv }); }
           if (typeof nv === "boolean") { nv = nv ? "igen" : "nem"; ov = ov === true ? "igen" : "nem"; }
+          if (Array.isArray(nv)) { nv = nv.join(", ") || "semmi"; ov = Array.isArray(ov) ? ov.join(", ") : ov; }
           h += "<span>" + (lab[k] || k) + '</span><span><span class="was">' + esc(ov || "nincs megadva") + '</span> → <span class="now">' + esc(nv) + "</span></span>";
         });
         h += "</div>";

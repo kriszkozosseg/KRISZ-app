@@ -63,6 +63,8 @@
       state.notifications = d.notifications || [];
       state.messages = d.messages || [];
       renderAlkalmak(); renderHirek(); renderErtesitesek(); renderUzenetek();
+      // A Szerkesztő listája is frissüljön, de ne írjuk felül, ha épp gépel valaki.
+      if (state.editor && !state.qeEdit && !$("v-szerk").contains(document.activeElement)) renderSzerk();
       if (!$("v-uzenetek").hidden) markMsgSeen();
       if (!$("v-ertesitesek").hidden) markSeen();
       $("offline").hidden = !state.offline;
@@ -230,6 +232,8 @@
         (deferredInstall ? '<div class="actions" style="margin-top:8px"><button class="btn primary" id="installBtn">Telepítés</button></div>' :
           "<ol><li>iPhone: Safari → Megosztás → „Főképernyőhöz adás”.</li><li>Android: Chrome → ⋮ menü → „Hozzáadás a kezdőképernyőhöz”.</li></ol>") + "</div>";
     }
+    h += '<h2 class="sec">Írj nekünk</h2><div class="panel"><p class="note" style="margin-top:0">Kérdésed, ötleted vagy visszajelzésed van? Írj e-mailt, és a KRISZ csapata válaszol.</p>' +
+      '<a class="btn primary" id="mailBtn" href="#" target="_blank" rel="noopener">E-mail írása</a></div>';
     h += '<h2 class="sec">Elérhetőségek</h2><div class="contact">' + crow("E-mail", "kriszpont@gmail.com") + crow("Telefon", "+38 099 254 8127") + crow("KRISZ pont", "Széchenyi út 48., Beregszász") + "</div>";
     h += '<h2 class="sec">Csatlakoznál?</h2><div class="actions"><a class="btn primary" href="' + JOIN + '" target="_blank" rel="noopener">KRISZ tag leszek!</a><a class="btn line" href="https://krisz.org/tamogatas" target="_blank" rel="noopener">Támogatás</a></div>';
     h += '<div class="status" id="copyStatus" role="status"></div>';
@@ -363,7 +367,7 @@
     if (!state.editor) { renderLogin(); return; }
     var byId = {}; state.events.forEach(function (e) { byId[e.id] = e; });
     var lab = { start_date: "Dátum", end_date: "Befejezés", place: "Helyszín", title: "Cím", description: "Leírás", url: "Link", time: "Időpont", registration_url: "Regisztráció", image: "Kép", cancelled: "Elmaradt" };
-    var h = '<h2 class="sec" style="margin-top:4px">Javasolt frissítések</h2><p class="note">Az asszisztens összeveti a forrásokat, és ide gyűjti az eltéréseket. Csak az kerül ki, amit jóváhagysz.</p>';
+    var h = quickEdit() + '<h2 class="sec">Javasolt frissítések</h2><p class="note">Az asszisztens összeveti a forrásokat, és ide gyűjti az eltéréseket. Csak az kerül ki, amit jóváhagysz.</p>';
     if (!state.suggestions.length) h += '<p class="empty">Nincs jóváhagyásra váró javaslat.</p>';
     state.suggestions.forEach(function (s) {
       var ev = byId[s.event_id];
@@ -403,6 +407,50 @@
     $("v-szerk").innerHTML = h;
     var c = state.suggestions.filter(function (s) { return s.kind !== "gap"; }).length;
     $("badge").hidden = !c; $("badge").textContent = c;
+  }
+
+  /* ---------- gyors módosítás: elmaradás, időpont- és helyszínváltozás ---------- */
+  function quickEdit() {
+    var evs = sorted().filter(function (e) { return !e.start_date || endOf(e) >= today; });
+    var h = '<h2 class="sec" style="margin-top:4px">Alkalmak gyors módosítása</h2><p class="note">Ha egy alkalom elmarad, vagy változik az időpontja, a helyszíne: itt azonnal javíthatod. A változásról mindenki értesítést kap kb. 5 percen belül, a krisz.org egy órán belül frissül.</p>';
+    if (!evs.length) return h + '<p class="empty">Nincs közelgő alkalom.</p>';
+    h += '<div class="qe-list">';
+    evs.forEach(function (e) {
+      var open = state.qeEdit === e.id;
+      h += '<div class="qe' + (e.cancelled ? " cancelled" : "") + '"><div class="qe-head"><div><b>' + esc(e.title) + "</b>" +
+        (e.cancelled ? ' <span class="cx">Elmaradt</span>' : "") + (e.is_public === false ? ' <span class="tag">belső</span>' : "") +
+        '<div class="meta">' + esc(dateLabel(e)) + (e.time ? " · " + esc(e.time) : "") + (e.place ? " · " + esc(e.place) : "") + "</div></div>" +
+        '<div class="qe-btns">' + (open ? "" : '<button class="btn line" data-qe-edit="' + esc(e.id) + '">Módosítás</button>') +
+        (e.cancelled ? '<button class="btn line" data-qe-restore="' + esc(e.id) + '">Mégis megtartjuk</button>' :
+          state.qeCancel === e.id ? '<button class="btn danger" data-qe-cancelyes="' + esc(e.id) + '">Igen, elmarad</button><button class="linkbtn" data-qe-close="1">Mégse</button>' :
+          '<button class="btn line" data-qe-cancel="' + esc(e.id) + '">Elmarad</button>') + "</div></div>";
+      if (open) {
+        h += '<form class="qe-form" id="qeForm" data-id="' + esc(e.id) + '">' +
+          '<div class="field"><label for="qeTitle">Cím</label><input id="qeTitle" value="' + esc(e.title) + '" required></div>' +
+          '<div class="qe-row"><div class="field"><label for="qeStart">Kezdőnap</label><input id="qeStart" type="date" value="' + esc(e.start_date || "") + '"></div>' +
+          '<div class="field"><label for="qeEnd">Utolsó nap (ha több napos)</label><input id="qeEnd" type="date" value="' + esc(e.end_date || "") + '"></div></div>' +
+          '<div class="qe-row"><div class="field"><label for="qeTime">Időpont</label><input id="qeTime" placeholder="pl. 15:00 vagy 10:00-17:00" value="' + esc(e.time || "") + '"></div>' +
+          '<div class="field"><label for="qePlace">Helyszín</label><input id="qePlace" value="' + esc(e.place || "") + '"></div></div>' +
+          '<div class="field"><label for="qeReg">Regisztrációs link</label><input id="qeReg" type="url" placeholder="https://…" value="' + esc(e.registration_url || "") + '"></div>' +
+          '<div class="actions"><button class="btn primary" type="submit">Mentés</button><button class="linkbtn" type="button" data-qe-close="1">Mégse</button></div></form>';
+      }
+      h += "</div>";
+    });
+    h += '</div><div class="status" id="qeStatus" role="status">' + esc(state.qeMsg || "") + "</div>";
+    return h;
+  }
+
+  function qeSave(id, patch) {
+    state.qeMsg = "Mentés…"; var st = $("qeStatus"); if (st) st.textContent = state.qeMsg;
+    patch.updated_at = new Date().toISOString();
+    return sb.from("events").update(patch).eq("id", id).then(function (r) {
+      if (r.error) throw r.error;
+      state.qeEdit = null; state.qeCancel = null;
+      state.qeMsg = "Mentve. Az értesítés pár percen belül kimegy, a krisz.org egy órán belül frissül.";
+      return fetchData();
+    }).then(function () { renderSzerk(); }).catch(function (e) {
+      state.qeMsg = "Nem sikerült menteni: " + (e.message || "ismeretlen hiba"); renderSzerk();
+    });
   }
 
   function decide(id, ok, btn) {
@@ -488,11 +536,23 @@
     if (t.dataset.copy) { copyText(t.dataset.copy, "copyStatus", "Kimásolva: " + t.dataset.copy); return; }
     if (t.id === "pushBtn" || t.id === "pushBtn2") { enablePush(); return; }
     if (t.id === "bellBtn") { show("ertesitesek"); return; }
+    if (t.id === "mailBtn") {
+      // A címet az Elérhetőségek közül veszi, így csak egy helyen kell karbantartani.
+      ev.preventDefault();
+      var mc = document.querySelector('.contact [data-copy*="@"]');
+      if (mc) location.href = "mailto:" + mc.dataset.copy + "?subject=" + encodeURIComponent("Üzenet a KRISZ appból");
+      return;
+    }
     if (t.id === "installBtn" && deferredInstall) { deferredInstall.prompt(); deferredInstall.userChoice.finally(function () { deferredInstall = null; renderKapcsolat(); }); return; }
     if (t.id === "editorLogin") { show("szerk"); return; }
     if (t.id === "logoutBtn") { sb.auth.signOut().then(function () { show("alkalmak"); }); return; }
     if (t.dataset.goto) { show(t.dataset.goto); return; }
     if (t.dataset.decide) { decide(t.dataset.decide, t.dataset.ok === "1", t); return; }
+    if (t.dataset.qeEdit) { state.qeEdit = t.dataset.qeEdit; state.qeCancel = null; state.qeMsg = ""; renderSzerk(); var f = $("qeTitle"); if (f) f.focus(); return; }
+    if (t.dataset.qeCancel) { state.qeCancel = t.dataset.qeCancel; state.qeEdit = null; state.qeMsg = ""; renderSzerk(); return; }
+    if (t.dataset.qeClose) { state.qeCancel = null; state.qeEdit = null; renderSzerk(); return; }
+    if (t.dataset.qeCancelyes) { t.disabled = true; qeSave(t.dataset.qeCancelyes, { cancelled: true }); return; }
+    if (t.dataset.qeRestore) { t.disabled = true; qeSave(t.dataset.qeRestore, { cancelled: false }); return; }
     if (t.dataset.delmsg) {
       var box = t.parentNode;
       box.innerHTML = '<span class="note" style="margin:0">Biztosan törlöd mindenkinél?</span> <button class="linkbtn" data-delyes="' + t.dataset.delmsg + '">Igen, törlöm</button> <button class="linkbtn" data-delno="1">Mégse</button>';
@@ -517,6 +577,15 @@
         if (r.error) { st.textContent = r.error.status === 429 ? "Túl sok kérés. Várj pár percet, és próbáld újra." : "Nem sikerült elküldeni: " + r.error.message; return; }
         state.loginSent = true; renderLogin();
       });
+    }
+    if (ev.target.id === "qeForm") {
+      var start = $("qeStart").value || null, end = $("qeEnd").value || null;
+      if (end && start && end < start) { $("qeStatus").textContent = "Az utolsó nap nem lehet a kezdőnap előtt."; return; }
+      if (end && end === start) end = null;
+      ev.target.querySelector("button[type=submit]").disabled = true;
+      qeSave(ev.target.dataset.id, { title: $("qeTitle").value.trim(), start_date: start, end_date: end,
+        time: $("qeTime").value.trim(), place: $("qePlace").value.trim(), registration_url: $("qeReg").value.trim() });
+      return;
     }
     if (ev.target.id === "pushForm") {
       var ps = $("pStatus"), btn = ev.target.querySelector("button");

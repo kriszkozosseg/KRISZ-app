@@ -80,7 +80,7 @@
   function renderAlkalmak() {
     var evs = sorted();
     var next = evs.filter(function (e) { return e.start_date && !e.cancelled && endOf(e) >= today; })[0];
-    var h = "";
+    var h = pushBanner();
     if (next) {
       var d = dt(next.start_date), n = daysTo(d);
       h += '<article class="feature">' + (next.image ? '<img class="fimg" src="' + esc(next.image) + '" alt="" loading="lazy" onerror="this.remove()">' : "") + '<div class="bigdate"><div class="d">' + d.getDate() + '</div><div class="m">' + MON[d.getMonth()] + '</div><div class="w">' + WD[d.getDay()] + '</div></div><div>' +
@@ -275,17 +275,34 @@
   }
 
   function enablePush() {
-    var st = $("pushStatus"), btn = $("pushBtn");
-    if (btn) btn.disabled = true;
-    if (st) st.textContent = "Engedély kérése…";
+    ["pushBtn", "pushBtn2"].forEach(function (id) { if ($(id)) $(id).disabled = true; });
+    ["pushStatus", "pushStatus2"].forEach(function (id) { if ($(id)) $(id).textContent = "Engedély kérése…"; });
     return Notification.requestPermission().then(function (perm) {
       if (perm !== "granted") throw new Error("Nem engedélyezted az értesítéseket.");
       return subscribeAndSave();
     }).then(function () {
-      state.pushMsg = ""; renderKapcsolat(); return true;
+      state.pushMsg = ""; renderKapcsolat(); renderAlkalmak(); return true;
     }).catch(function (e) {
-      state.pushMsg = e.message || "Nem sikerült bekapcsolni."; renderKapcsolat(); return false;
+      state.pushMsg = e.message || "Nem sikerült bekapcsolni."; renderKapcsolat(); renderAlkalmak(); return false;
     });
+  }
+
+  // Értesítések állapota: on / off (bekapcsolható) / ios (előbb kezdőképernyőre kell tenni) / denied / na
+  function pushStatus() {
+    if (!sb || !CFG.vapidPublicKey) return "na";
+    if (!pushSupported()) return isIOS && !standalone ? "ios" : "na";
+    if (Notification.permission === "denied") return "denied";
+    return load("krisz-push") === true && Notification.permission === "granted" ? "on" : "off";
+  }
+
+  // Jól látható sáv az Alkalmak fül tetején, amíg az értesítések nincsenek bekapcsolva.
+  function pushBanner() {
+    var s = pushStatus();
+    if (s === "off") return '<div class="pushbar"><div class="pb-text"><b>Kapcsold be az értesítéseket!</b><span>Szólunk, ha új alkalom van, vagy változik valami.</span></div>' +
+      '<button class="btn primary" id="pushBtn2">Bekapcsolom</button><div class="status" id="pushStatus2" role="status">' + esc(state.pushMsg) + "</div></div>";
+    if (s === "ios") return '<div class="pushbar"><div class="pb-text"><b>Értesítések iPhone-on</b><span>Tedd ki az appot a kezdőképernyőre (Safari → Megosztás → „Főképernyőhöz adás”), és onnan megnyitva bekapcsolhatod.</span></div></div>';
+    if (s === "denied") return '<div class="pushbar muted"><div class="pb-text"><b>Az értesítések le vannak tiltva</b><span>A telefon beállításaiban, ennél az appnál (vagy a böngészőnél) engedélyezheted újra.</span></div></div>';
+    return "";
   }
 
   // Első indításkor (telepített appban) egyetlen gombnyomással bekapcsolható üdvözlő képernyő.
@@ -309,10 +326,10 @@
     $("wGo").addEventListener("click", function () {
       $("wGo").disabled = true; $("wStatus").textContent = "Egy pillanat…";
       Notification.requestPermission().then(function (perm) {
-        if (perm !== "granted") { el.remove(); store("krisz-welcome-later", Date.now()); renderKapcsolat(); return; }
+        if (perm !== "granted") { el.remove(); store("krisz-welcome-later", Date.now()); renderKapcsolat(); renderAlkalmak(); return; }
         return subscribeAndSave().then(function () {
           $("wStatus").textContent = "Kész! Mostantól szólunk az újdonságokról.";
-          renderKapcsolat(); setTimeout(function () { el.remove(); }, 1400);
+          renderKapcsolat(); renderAlkalmak(); setTimeout(function () { el.remove(); }, 1400);
         });
       }).catch(function () { $("wGo").disabled = false; $("wStatus").textContent = "Nem sikerült. Próbáld újra, vagy később a Felületeink fülön."; });
     });
@@ -469,7 +486,7 @@
       return;
     }
     if (t.dataset.copy) { copyText(t.dataset.copy, "copyStatus", "Kimásolva: " + t.dataset.copy); return; }
-    if (t.id === "pushBtn") { enablePush(); return; }
+    if (t.id === "pushBtn" || t.id === "pushBtn2") { enablePush(); return; }
     if (t.id === "bellBtn") { show("ertesitesek"); return; }
     if (t.id === "installBtn" && deferredInstall) { deferredInstall.prompt(); deferredInstall.userChoice.finally(function () { deferredInstall = null; renderKapcsolat(); }); return; }
     if (t.id === "editorLogin") { show("szerk"); return; }
@@ -536,6 +553,6 @@
     sb.auth.onAuthStateChange(function (evt, session) { if (evt === "SIGNED_IN" || evt === "SIGNED_OUT") setSession(session); });
   }
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").then(function () { setTimeout(maybeWelcome, 600); }).catch(function () {});
+    navigator.serviceWorker.register("sw.js").catch(function () {}).then(function () { setTimeout(maybeWelcome, 600); });
   }
 })();

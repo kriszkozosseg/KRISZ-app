@@ -641,16 +641,26 @@
   /* ---------- névtelen használatmérés (GoatCounter) ----------
      Nem gyűjt nevet, e-mailt vagy helyadatot: csak azt, hogy az appot a kezdőképernyőről
      vagy böngészőből nyitották-e meg, illetve ha valaki most telepítette. */
+  // A GoatCounter hivatalos count.js szkriptjét használjuk, automatikus számlálás nélkül,
+  // és mi küldjük el, hogy kezdőképernyőről vagy böngészőből nyitották-e meg.
   var GC = "https://krisz-app.goatcounter.com/count";
+  var gcQueue = [];
   function gcount(path, title) {
     try {
-      if (navigator.doNotTrack === "1" || !navigator.onLine) return;
-      var q = "?p=" + encodeURIComponent(path) + "&t=" + encodeURIComponent(title) +
-        "&s=" + encodeURIComponent(screen.width + "," + screen.height + "," + (window.devicePixelRatio || 1)) +
-        "&r=" + encodeURIComponent(document.referrer || "") + "&rnd=" + Math.random().toString(36).slice(2);
-      new Image().src = GC + q;
+      var g = window.goatcounter;
+      if (g && typeof g.count === "function") g.count({ path: path, title: title, event: false });
+      else gcQueue.push([path, title]);
     } catch (e) {}
   }
+  try {
+    window.goatcounter = { no_onload: true };
+    var gs = document.createElement("script");
+    gs.async = true;
+    gs.src = "https://gc.zgo.at/count.js";
+    gs.setAttribute("data-goatcounter", GC);
+    gs.onload = function () { var q = gcQueue; gcQueue = []; q.forEach(function (x) { gcount(x[0], x[1]); }); };
+    document.head.appendChild(gs);
+  } catch (e) {}
   gcount(standalone ? "/krisz-app/telepitett" : "/krisz-app/bongeszo",
          standalone ? "KRISZ app – kezdőképernyőről" : "KRISZ app – böngészőből");
   window.addEventListener("appinstalled", function () { gcount("/krisz-app/uj-telepites", "KRISZ app – új telepítés"); });

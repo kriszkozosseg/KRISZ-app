@@ -641,7 +641,7 @@
   /* ---------- névtelen használatmérés (GoatCounter) ----------
      Nem gyűjt nevet, e-mailt vagy helyadatot: csak azt, hogy az appot a kezdőképernyőről
      vagy böngészőből nyitották-e meg, illetve ha valaki most telepítette. */
-  var GC = "https://kate-kaland.goatcounter.com/count";
+  var GC = "https://krisz-app.goatcounter.com/count";
   function gcount(path, title) {
     try {
       if (navigator.doNotTrack === "1" || !navigator.onLine) return;

@@ -637,4 +637,21 @@
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(function () {}).then(function () { setTimeout(maybeWelcome, 600); });
   }
+
+  /* ---------- névtelen használatmérés (GoatCounter) ----------
+     Nem gyűjt nevet, e-mailt vagy helyadatot: csak azt, hogy az appot a kezdőképernyőről
+     vagy böngészőből nyitották-e meg, illetve ha valaki most telepítette. */
+  var GC = "https://kate-kaland.goatcounter.com/count";
+  function gcount(path, title) {
+    try {
+      if (navigator.doNotTrack === "1" || !navigator.onLine) return;
+      var q = "?p=" + encodeURIComponent(path) + "&t=" + encodeURIComponent(title) +
+        "&s=" + encodeURIComponent(screen.width + "," + screen.height + "," + (window.devicePixelRatio || 1)) +
+        "&r=" + encodeURIComponent(document.referrer || "") + "&rnd=" + Math.random().toString(36).slice(2);
+      new Image().src = GC + q;
+    } catch (e) {}
+  }
+  gcount(standalone ? "/krisz-app/telepitett" : "/krisz-app/bongeszo",
+         standalone ? "KRISZ app – kezdőképernyőről" : "KRISZ app – böngészőből");
+  window.addEventListener("appinstalled", function () { gcount("/krisz-app/uj-telepites", "KRISZ app – új telepítés"); });
 })();

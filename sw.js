@@ -1,8 +1,8 @@
 // KRISZ App service worker: offline működés és értesítések
-importScripts("config.js?v=18");
-const VERSION = "krisz-v18";
+importScripts("config.js?v=19");
+const VERSION = "krisz-v19";
 const SHELL = [
-  "./", "index.html", "styles.css?v=18", "app.js?v=18", "config.js?v=18", "data.json", "manifest.webmanifest",
+  "./", "index.html", "styles.css?v=19", "app.js?v=19", "config.js?v=19", "data.json", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/logo-mask.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
 ];

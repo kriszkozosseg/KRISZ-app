@@ -243,3 +243,7 @@ nav.tabs button{min-width:0}
 .qe-tags label { display: inline-flex; align-items: center; gap: 6px; font-size: .95rem; min-height: 32px; }
 .qe-tags input { width: 18px; height: 18px; }
 .qe-form textarea { width: 100%; box-sizing: border-box; font: inherit; }
+
+/* Plakát: a kiemelt kártyán felül igazítva, a részleteknél teljes egészében */
+.fimg.plakat{object-position:top}
+.evposter{display:block;width:100%;max-width:420px;height:auto;margin:10px auto 4px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.12)}

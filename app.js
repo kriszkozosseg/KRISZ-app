@@ -90,7 +90,7 @@
     var h = pushBanner();
     if (next) {
       var d = dt(next.start_date), n = daysTo(d);
-      h += '<article class="feature">' + (next.image ? '<img class="fimg" src="' + esc(next.image) + '" alt="" loading="lazy" onerror="this.remove()">' : "") + '<div class="bigdate"><div class="d">' + d.getDate() + '</div><div class="m">' + MON[d.getMonth()] + '</div><div class="w">' + WD[d.getDay()] + '</div></div><div>' +
+      h += '<article class="feature">' + (next.image || next.poster ? '<img class="fimg' + (next.image ? "" : " plakat") + '" src="' + esc(next.image || next.poster) + '" alt="" loading="lazy" onerror="this.remove()">' : "") + '<div class="bigdate"><div class="d">' + d.getDate() + '</div><div class="m">' + MON[d.getMonth()] + '</div><div class="w">' + WD[d.getDay()] + '</div></div><div>' +
         '<div class="eyebrow">Következő alkalom</div><h1>' + esc(next.title) + '</h1><p>' + esc((next.orgs || []).join(" · ")) + (next.place ? " · " + esc(next.place) : "") + (next.time ? " · " + esc(next.time) : "") + '</p>' +
         '<div class="count">' + (n <= 0 ? "Ma!" : n === 1 ? "Holnap" : n + " nap múlva") + '</div><div class="btnrow">' +
         (next.registration_url ? '<a class="btn light" href="' + esc(next.registration_url) + '" target="_blank" rel="noopener">Regisztrálok</a>' : "") +
@@ -119,9 +119,10 @@
         (e.orgs || []).map(function (o) { return '<span class="org" style="--c:' + orgColor(o) + '">' + esc(o) + "</span>"; }).join("") +
         "<span>" + (e.place ? esc(e.place) : "Helyszín hamarosan") + '</span></div><div class="meta">' + esc(dateLabel(e)) + (e.time ? " · " + esc(e.time) : "") + "</div>" +
         (reg ? '<a class="btn primary reg" href="' + esc(e.registration_url) + '" target="_blank" rel="noopener">Regisztrálok</a>' : "") +
-        (e.description || e.image ? "<details><summary>" + (past ? "Milyen volt?" : "Mi lesz ott?") + "</summary>" +
+        (e.description || e.image || e.poster ? "<details><summary>" + (past ? "Milyen volt?" : "Mi lesz ott?") + "</summary>" +
           (e.image ? '<img class="evimg" src="' + esc(e.image) + '" alt="" loading="lazy" onerror="this.remove()">' : "") +
           (e.description ? "<p>" + esc(e.description) + "</p>" : "") +
+          (e.poster && !past ? '<a href="' + esc(e.poster) + '" target="_blank" rel="noopener"><img class="evposter" src="' + esc(e.poster) + '" alt="Plakát" loading="lazy" onerror="this.remove()"></a>' : "") +
           (info ? '<a class="more" href="' + esc(e.url) + '" target="_blank" rel="noopener">Bővebben a krisz.org-on →</a>' : "") + "</details>" : "") +
         '<div class="tags">' + (e.tags || []).map(function (t) { return '<span class="tag">#' + esc(t) + "</span>"; }).join("") + "</div></div></article>";
     });

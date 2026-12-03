@@ -1,8 +1,8 @@
 // KRISZ App service worker: offline működés és értesítések
-importScripts("config.js?v=19");
-const VERSION = "krisz-v19";
+importScripts("config.js?v=20");
+const VERSION = "krisz-v20";
 const SHELL = [
-  "./", "index.html", "styles.css?v=19", "app.js?v=19", "config.js?v=19", "data.json", "manifest.webmanifest",
+  "./", "index.html", "styles.css?v=20", "app.js?v=20", "config.js?v=20", "data.json", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/logo-mask.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
 ];
@@ -60,15 +60,23 @@ function clearExpired() {
 }
 self.addEventListener("message", (e) => { if (e.data === "clear-expired") e.waitUntil(clearExpired()); });
 
+// Névtelen mérés: hányan koppintottak az értesítésre (GoatCounter, eseményként, az értesítés címével).
+function countNotificationOpen(title) {
+  try {
+    const q = "?e=true&p=" + encodeURIComponent("Értesítés megnyitva: " + (title || "KRISZ")) +
+      "&t=" + encodeURIComponent("Értesítés megnyitva") + "&rnd=" + Math.random().toString(36).slice(2);
+    return fetch("https://krisz-app.goatcounter.com/count" + q, { mode: "no-cors", credentials: "omit" }).catch(() => {});
+  } catch (err) { return Promise.resolve(); }
+}
+
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const target = new URL(e.notification.data && e.notification.data.url || "./", self.registration.scope).href;
-  e.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      for (const c of list) { if (c.url.startsWith(self.registration.scope)) { c.navigate(target); return c.focus(); } }
-      return self.clients.openWindow(target);
-    })
-  );
+  const open = self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    for (const c of list) { if (c.url.startsWith(self.registration.scope)) { c.navigate(target); return c.focus(); } }
+    return self.clients.openWindow(target);
+  });
+  e.waitUntil(Promise.all([open, countNotificationOpen(e.notification.title)]));
 });
 
 // Ha a böngésző lecseréli a feliratkozást, az új címet csendben elmentjük, hogy az értesítések ne álljanak le.
